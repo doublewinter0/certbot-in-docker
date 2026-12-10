@@ -1,0 +1,12 @@
+[Unit]
+Description=每天查一次证书要不要续
+
+[Timer]
+OnCalendar=daily
+# 三台机器错开，别同时去敲 Let's Encrypt
+RandomizedDelaySec=4h
+# 机器关着错过了，开机补跑
+Persistent=true
+
+[Install]
+WantedBy=timers.target

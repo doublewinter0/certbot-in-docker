@@ -1,0 +1,10 @@
+[Unit]
+Description=续期 Let's Encrypt 证书
+Documentation=https://github.com/doublewinter0/certbot-in-docker
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/default/renew-cert
+ExecStart=/usr/local/bin/renew-cert.sh

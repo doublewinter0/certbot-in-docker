@@ -57,12 +57,10 @@
       ```shell
       certbot renew --dry-run
       ```
-      The command to renew certbot is installed in one of the following locations:
-      ```text
-      /etc/crontab/
-      /etc/cron.*/*
-      systemctl list-timers
-      ```
+      **Beware:** the official docs say the renewal command is installed under `/etc/crontab/`,
+        `/etc/cron.*/*` or as a systemd timer. That is true for the apt/snap packages only.
+        **This image ships no scheduler**, so nothing ever calls `certbot renew` unless you
+        set that up yourself. See [Automatic renewal](#automatic-renewal) below.
 
     + ### manual plugin
       In this mode, you need to run the corresponding command again!
@@ -71,4 +69,50 @@
 + ## Confirm that Certbot worked
   To confirm that your site is set up properly,
     visit `https://yourwebsite.com` in your browser and look for the lock icon in the URL bar.
-  
+
++ ## Automatic renewal
+  `certbot renew` is a no-op until the certificate is close to expiry, so it is safe to run
+    every day. What this repo adds is the thing that actually runs it, plus two details that
+    are easy to get wrong in a container setup.
+
+  ### Install
+  On each host, with the repo checked out at `~/Docker/certbot-in-docker`:
+  ```shell
+  sudo ./install.sh
+  ```
+  That puts `renew-cert.sh` in `/usr/local/bin`, the unit and timer in `/etc/systemd/system`,
+    the settings in `/etc/default/renew-cert`, and enables a daily timer (randomised by up to
+    4 hours so several hosts do not hit Let's Encrypt at once, and `Persistent=true` so a
+    missed run is caught up after a reboot).
+
+  Verify through the path the timer actually takes — not by hand-typing an equivalent command:
+  ```shell
+  sudo systemctl start renew-cert.service && journalctl -u renew-cert.service -n 20
+  ```
+
+  ### Why the reload is done outside the container
+  certbot's `--deploy-hook` runs **inside the certbot container**, so it cannot reload the
+    nginx container on the host. The hook therefore only touches a flag file in the shared
+    `/etc/letsencrypt`, and the host script reloads nginx when it sees that flag. The flag is
+    cleared **only after a successful reload**: if the reload fails the flag stays and the next
+    run retries. Otherwise you get a renewed certificate that nginx never picks up — which is
+    harder to notice than no renewal at all, because the file on disk looks fine.
+
+  ### Why there is a status line
+  Every run writes one line to a file under nginx's static root, whatever the outcome:
+  ```text
+  ts=2026-12-11T00:40:55Z state=skipped rc=0 reload=na notafter=2027-03-10T10:44:08Z
+  ```
+  `state` is `renewed`, `skipped` (not due yet) or `failed`. A TLS handshake from outside shows
+    the certificate being served, but it cannot show whether this script is running at all — a
+    disabled timer, a stopped container or a script that crashes on every run only becomes
+    visible in the certificate two months later. The timestamp in this line shows it the same day.
+
+  The file is publicly readable, so it carries nothing but those fields. certbot's log is never
+    written to it: that log contains the ACME account id, local paths and the full domain list.
+
+  ### Pinned image
+  The image tag is pinned on purpose. With `:latest` the renewal tool can change overnight,
+    and since it is only exercised every two months, a breakage caused by that change is nearly
+    impossible to attribute. Updating it should be a deliberate step: bump the tag, then run the
+    verification above.

@@ -6,11 +6,17 @@ services:
     entrypoint: [ "/bin/sh" ]
     hostname: certbot
     # image: certbot/certbot:latest # for manual plugin
-    image: certbot/dns-cloudflare:latest # for DNS plugin
+    # 版本钉死，别用 latest。续期每两个月才真用到一次，要是工具半夜自己换了版、
+    # 出问题时根本不会想到是它变了。更新镜像该是一次有人看着的操作，不是续期的副作用。
+    image: certbot/dns-cloudflare:v5.10.0 # for DNS plugin
     network_mode: "bridge"
     restart: unless-stopped
     tty: true
     volumes:
-      - ./plugin/cloudflare.ini:$HOME/.secrets/certbot/cloudflare.ini # for DNS plugin, manual plugin ought to comment this line
+      # 挂载点写死 /root，不要用 $HOME。certbot 的续期配置里钉的是
+      # /root/.secrets/certbot/cloudflare.ini，而 $HOME 取决于谁在跑 compose——
+      # 用 erdong 跑一次 up -d，挂载点就变成 /home/erdong/，certbot 找不到凭据、
+      # 续期静默失败，两个月后才会发现。
+      - ./plugin/cloudflare.ini:/root/.secrets/certbot/cloudflare.ini # for DNS plugin, manual plugin ought to comment this line
       - /etc/letsencrypt:/etc/letsencrypt
       - /var/lib/letsencrypt:/var/lib/letsencrypt

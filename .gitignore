@@ -1,2 +1,7 @@
 ### IDEA ###
 .idea/
+
+# 真的 Cloudflare API token。照 plugin/cloudflare.ini.example 建一份，权限 600。
+# 以前这个文件是被跟踪的（仓库里存占位值、机器上改成真 token），于是三台机器的
+# 工作区永远是 dirty 的——谁哪天 git add . 就把 token 提交进去了。
+plugin/cloudflare.ini

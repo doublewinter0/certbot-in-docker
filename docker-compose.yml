@@ -2,20 +2,20 @@
 
 services:
   certbot:
-    container_name: certbot
-    entrypoint: [ "/bin/sh" ]
-    hostname: certbot
     # image: certbot/certbot:latest # for manual plugin
     # 版本钉死，别用 latest。续期每两个月才真用到一次，要是工具半夜自己换了版、
     # 出问题时根本不会想到是它变了。更新镜像该是一次有人看着的操作，不是续期的副作用。
     image: certbot/dns-cloudflare:v5.10.0 # for DNS plugin
+    # 这里刻意没有 container_name / entrypoint / restart / tty——这个服务不常驻。
+    # 续期是 `compose run --rm` 起一个用完就扔，手工用也走同一条路（见 README），
+    # 所以这个项目没有 `up -d` 这一步，也就没有「谁 up 了一下把它弄歪了」这类问题。
+    # 镜像自带的 entrypoint 就是 certbot，不覆盖它，命令直接接在服务名后面。
+    # 用默认 bridge，省得每次 run 都建一个项目网络留在那儿。
     network_mode: "bridge"
-    restart: unless-stopped
-    tty: true
     volumes:
       # 挂载点写死 /root，不要用 $HOME。certbot 的续期配置里钉的是
       # /root/.secrets/certbot/cloudflare.ini，而 $HOME 取决于谁在跑 compose——
-      # 用 erdong 跑一次 up -d，挂载点就变成 /home/erdong/，certbot 找不到凭据、
+      # 用 erdong 跑一次，挂载点就变成 /home/erdong/，certbot 找不到凭据、
       # 续期静默失败，两个月后才会发现。
       - ./plugin/cloudflare.ini:/root/.secrets/certbot/cloudflare.ini # for DNS plugin, manual plugin ought to comment this line
       - /etc/letsencrypt:/etc/letsencrypt

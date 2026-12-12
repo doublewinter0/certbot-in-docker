@@ -3,15 +3,22 @@
 + ## [What’s Certbot?](https://certbot.eff.org/about)
 
 + ## What does this YML do?
-  If you have browsed the [docker-compose.yml](docker-compose.yml), you would find it just modified the entrypoint directive!
-  I doubt the official entrypoint directive runs certbot command directly, sometimes not a good idea, so I changed it.
+  Almost nothing: it pins the image and mounts the Cloudflare credentials next to Let's Encrypt's
+    own state. There is deliberately no `container_name`, no `entrypoint` override, no `restart`
+    policy and no `tty`, because nothing here is meant to stay running — every certbot invocation
+    starts a throw-away container and drops it again. This project therefore has no `up -d` step.
 
 + ## How to use?
-  Run in terminal:
+  Run certbot from the host, in the directory holding [docker-compose.yml](docker-compose.yml):
   ```shell
-  sudo docker exec -it certbot sh
+  sudo docker compose run --rm certbot certificates
   ```
-  now you are in the docker container, feel free to use certbot!
+  Whatever follows the service name is passed to `certbot`, since that is the image's own
+    entrypoint. If you would rather look around inside the container, override it:
+  ```shell
+  sudo docker compose run --rm --entrypoint sh certbot
+  ```
+  Renewal is automated separately — see [Automatic renewal](#automatic-renewal) below.
 
 + ## Example
   ### Assume that your HTTP website is running Nginx on Debian(buster), and you want a wildcard certificate.
@@ -55,7 +62,7 @@
       In this mode, you will not need to run Certbot again, unless you change your configuration.
       You can test automatic renewal for your certificates by running this command:
       ```shell
-      certbot renew --dry-run
+      sudo docker compose run --rm certbot renew --dry-run
       ```
       **Beware:** the official docs say the renewal command is installed under `/etc/crontab/`,
         `/etc/cron.*/*` or as a systemd timer. That is true for the apt/snap packages only.
@@ -85,6 +92,10 @@
     4 hours so several hosts do not hit Let's Encrypt at once, and `Persistent=true` so a
     missed run is caught up after a reboot).
 
+  Coming from the older layout, `install.sh` also runs `docker compose down` to retire the
+    long-running `certbot` container that used to sit idle on the host. Nothing needs it any
+    more, and left alone it would keep running on whatever image it was created with.
+
   Verify through the path the timer actually takes — not by hand-typing an equivalent command:
   ```shell
   sudo systemctl start renew-cert.service && journalctl -u renew-cert.service -n 20
@@ -98,6 +109,12 @@
     run retries. Otherwise you get a renewed certificate that nginx never picks up — which is
     harder to notice than no renewal at all, because the file on disk looks fine.
 
+  ### Why the container is thrown away
+  Each run starts a container with `docker compose run --rm` instead of `docker exec`-ing into a
+    long-running one. An automation that depends on a container still being up fails silently the
+    day someone stops it, and here that silence lasts until the certificate expires. A throw-away
+    container has nothing to keep alive.
+
   ### Why there is a status line
   Every run writes one line to a file under nginx's static root, whatever the outcome:
   ```text
@@ -105,7 +122,7 @@
   ```
   `state` is `renewed`, `skipped` (not due yet) or `failed`. A TLS handshake from outside shows
     the certificate being served, but it cannot show whether this script is running at all — a
-    disabled timer, a stopped container or a script that crashes on every run only becomes
+    disabled timer, a missing credentials file or a script that crashes on every run only becomes
     visible in the certificate two months later. The timestamp in this line shows it the same day.
 
   The file is publicly readable, so it carries nothing but those fields. certbot's log is never

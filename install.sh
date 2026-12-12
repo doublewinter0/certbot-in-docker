@@ -6,6 +6,11 @@ cd "$(dirname "$0")"
 
 [ "$(id -u)" -eq 0 ] || { echo "要用 root 跑：sudo ./install.sh" >&2; exit 1; }
 
+# 收掉那个常驻容器。以前这个项目养着一个一直停在那儿的 certbot 容器给人手工 exec 用，
+# 现在续期走 run --rm，不需要它了。compose 文件里已经没有它，但机器上那个还在跑——
+# 不收掉的话它会一直留着、钉在当时那个镜像上，以后谁看见都会困惑。
+docker compose down --remove-orphans 2>/dev/null || true
+
 install -m 755 bin/renew-cert.sh      /usr/local/bin/renew-cert.sh
 install -m 644 systemd/renew-cert.service /etc/systemd/system/renew-cert.service
 install -m 644 systemd/renew-cert.timer   /etc/systemd/system/renew-cert.timer

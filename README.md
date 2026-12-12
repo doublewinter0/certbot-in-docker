@@ -78,8 +78,8 @@
     visit `https://yourwebsite.com` in your browser and look for the lock icon in the URL bar.
 
 + ## Automatic renewal
-  `certbot renew` is a no-op until the certificate is close to expiry, so it is safe to run
-    every day. What this repo adds is the thing that actually runs it, plus two details that
+  `certbot renew` is a no-op until the certificate is close to expiry, so running it on a
+    schedule costs nothing when there is nothing to do. What this repo adds is the thing that actually runs it, plus two details that
     are easy to get wrong in a container setup.
 
   ### Install
@@ -88,9 +88,19 @@
   sudo ./install.sh
   ```
   That puts `renew-cert.sh` in `/usr/local/bin`, the unit and timer in `/etc/systemd/system`,
-    the settings in `/etc/default/renew-cert`, and enables a daily timer (randomised by up to
+    the settings in `/etc/default/renew-cert`, and enables a weekly timer (randomised by up to
     4 hours so several hosts do not hit Let's Encrypt at once, and `Persistent=true` so a
     missed run is caught up after a reboot).
+
+  The interval is weekly, which certbot's own docs allow ("the command can run on a regular
+    basis, like every week or every day"). Two trade-offs come with it. The reload retry
+    described below only happens on the next run, so a failed reload can leave nginx serving the
+    previous certificate for up to a week. And [Let's Encrypt](https://letsencrypt.org/docs/integration-guide/)
+    asks clients to check ACME Renewal Information "at least twice a day" — ARI also announces
+    early renewals, e.g. when the CA has to replace certificates — so that signal arrives up to a
+    week late here. Their backstop rule (renew with a third of the lifetime left, i.e. 30 days of
+    90) still holds with a weekly check: you act at most 7 days late, with ~23 days to spare.
+    For the recommended cadence, set `OnCalendar=*-*-* 00,12:00:00` in the timer.
 
   Coming from the older layout, `install.sh` also runs `docker compose down` to retire the
     long-running `certbot` container that used to sit idle on the host. Nothing needs it any

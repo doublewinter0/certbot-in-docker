@@ -1,5 +1,5 @@
 #!/bin/sh
-# 续期 Let's Encrypt 证书，由 renew-cert.timer 每天调一次。
+# 续期 Let's Encrypt 证书，由 renew-cert.timer 调用。
 # 为什么这么写（重载为什么在容器外、标记为什么那样清、那行状态干什么用的），
 # 见 README 的 Automatic renewal 一节。
 
@@ -60,5 +60,5 @@ fi
 
 reload=failed
 rc=1
-echo "证书续了，但 nginx 重载失败——标记留着，明天再试" >&2
+echo "证书续了，但 nginx 重载失败——标记留着，下次再试（最长一周）" >&2
 exit 1

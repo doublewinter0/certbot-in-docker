@@ -6,5 +6,6 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-EnvironmentFile=-/etc/default/renew-cert
+# 不写 EnvironmentFile：/etc/default/renew-cert 由脚本自己读。只有一个地方读它，
+# 手工跑 renew-cert.sh 和 timer 跑才是同一回事。
 ExecStart=/usr/local/bin/renew-cert.sh

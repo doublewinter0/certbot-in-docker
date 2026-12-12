@@ -28,8 +28,10 @@ not_after() {
 write_status() {
     [ -n "$STATUS_FILE" ] || return 0
     [ -d "$(dirname "$STATUS_FILE")" ] || return 0
-    printf 'ts=%s state=%s rc=%s reload=%s notafter=%s\n' \
-        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$state" "$rc" "$reload" "$(not_after || echo unknown)" \
+    na=$(not_after) || na=
+    if [ -n "$na" ]; then na="\"$na\""; else na=null; fi
+    printf '{"v":1,"ts":"%s","state":"%s","rc":%s,"reload":"%s","notafter":%s}\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$state" "$rc" "$reload" "$na" \
         > "$STATUS_FILE.tmp" || return 0
     chmod 644 "$STATUS_FILE.tmp"
     mv "$STATUS_FILE.tmp" "$STATUS_FILE"

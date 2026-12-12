@@ -125,18 +125,30 @@
     day someone stops it, and here that silence lasts until the certificate expires. A throw-away
     container has nothing to keep alive.
 
+  ### Settings
+  `install.sh` puts four settings in `/etc/default/renew-cert`: `REPO` (where this repo is
+    checked out), `CERT_NAME`, `NGINX` (the container to reload) and `STATUS_FILE` (empty
+    disables the status line). The script reads that file itself rather than relying on the
+    unit's `EnvironmentFile`, so running `renew-cert.sh` by hand behaves exactly like the timer.
+
   ### Why there is a status line
-  Every run writes one line to a file under nginx's static root, whatever the outcome:
-  ```text
-  ts=2026-12-11T00:40:55Z state=skipped rc=0 reload=na notafter=2027-03-10T10:44:08Z
+  Every run writes one line of JSON to a file under nginx's static root, whatever the outcome:
+  ```json
+  {"v":1,"ts":"2026-12-11T02:37:21Z","state":"skipped","rc":0,"reload":"na","notafter":"2027-03-10T10:44:08Z"}
   ```
-  `state` is `renewed`, `skipped` (not due yet) or `failed`. A TLS handshake from outside shows
+  `state` is `renewed`, `skipped` (not due yet) or `failed`; `reload` is `ok`, `failed` or `na`;
+    `notafter` is `null` when the certificate could not be read. `v` is the format version, so a
+    reader can reject a shape it does not know. A TLS handshake from outside shows
     the certificate being served, but it cannot show whether this script is running at all — a
     disabled timer, a missing credentials file or a script that crashes on every run only becomes
     visible in the certificate two months later. The timestamp in this line shows it the same day.
 
   The file is publicly readable, so it carries nothing but those fields. certbot's log is never
     written to it: that log contains the ACME account id, local paths and the full domain list.
+    It is written to a temporary name and renamed, so a reader never catches half a line.
+
+  The script deliberately does not use `set -e`: a failure must still leave that line behind,
+    otherwise "it failed" and "it never ran" look identical from outside.
 
   ### Pinned image
   The image tag is pinned on purpose. With `:latest` the renewal tool can change overnight,
